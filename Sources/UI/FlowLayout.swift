@@ -61,6 +61,8 @@ public struct FlowLayout: Layout {
   }
 }
 
+// Перестановки перетаскиванием (reorderable / reorderContainer) на tvOS нет
+#if !os(tvOS)
 @available(iOS 27, macOS 27, *)
 extension ReorderDifference where CollectionID == ReorderableSingleCollectionIdentifier {
   /// Применяет перемещение из reorderContainer(for:) к коллекции.
@@ -91,12 +93,14 @@ extension ReorderDifference where CollectionID == ReorderableSingleCollectionIde
     }
   }
 }
+#endif
 
 private struct PreviewTag: Identifiable {
   let id = UUID()
   var name: String
 }
 
+#if !os(tvOS)
 @available(iOS 27, macOS 27, *)
 #Preview {
   @Previewable @State var tags: [PreviewTag] = [
@@ -126,3 +130,4 @@ private struct PreviewTag: Identifiable {
     }
   }
 }
+#endif

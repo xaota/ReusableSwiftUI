@@ -79,7 +79,7 @@ private struct OnboardingController: ViewModifier {
 
 public struct Onboarding: View {
   @Environment(\.dismiss) private var dismiss
-#if os(iOS)
+#if !os(macOS)
   @Environment(\.verticalSizeClass) private var verticalSizeClass
 #endif
 

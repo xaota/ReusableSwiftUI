@@ -46,7 +46,9 @@ public struct NavigationSlideOverSplitView<Content: View, DetailsContent: View, 
           // #if os(macOS)
           // .navigationSplitViewColumnWidth(min: 180, ideal: 200)
           // #endif
-          .listStyle(.sidebar)
+          #if !os(tvOS)
+          .listStyle(.sidebar) // на tvOS стиля боковой колонки нет
+          #endif
           .toolbar(removing: .sidebarToggle)
           .toolbar {
             ToolbarItem(placement: togglePlacement) {
@@ -73,7 +75,9 @@ public struct NavigationSlideOverSplitView<Content: View, DetailsContent: View, 
         .toolbar(removing: .sidebarToggle)
       } content: {
         content()
+          #if !os(tvOS)
           .listStyle(.sidebar)
+          #endif
           // #if os(macOS)
           // .navigationSplitViewColumnWidth(min: 180, ideal: 200)
           // #endif

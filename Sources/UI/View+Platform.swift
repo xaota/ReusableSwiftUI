@@ -128,6 +128,8 @@ extension SearchFieldPlacement {
   public static var alwaysVisible: SearchFieldPlacement {
     #if os(iOS)
     return .navigationBarDrawer(displayMode: .always)
+    #elseif os(tvOS)
+    return .automatic
     #else
     return .toolbar
     #endif

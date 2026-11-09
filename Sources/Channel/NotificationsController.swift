@@ -80,7 +80,8 @@ public actor NotificationsController {
   }
 
   public static func available() async -> Bool {
-    #if os(iOS) || os(watchOS) || os(tvOS)
+    // .ephemeral (App Clip) на tvOS нет
+    #if os(iOS) || os(watchOS)
     let statuses: [UNAuthorizationStatus] = [
       .authorized,
       .provisional,
