@@ -123,9 +123,9 @@ struct FlowLayoutTests {
     #expect(result.size.height == 60)
   }
 
-  @Test("элемент шире контейнера сжимается до его ширины и растёт вниз", arguments: [Alignment.topLeading, .center])
+  @Test("limitsItemWidth: элемент шире контейнера сжимается до его ширины и растёт вниз", arguments: [Alignment.topLeading, .center])
   func wideShrinks (alignment: Alignment) throws {
-    let result = try lay(FlowLayout(alignment: alignment, spacing: 10), width: 100, [
+    let result = try lay(FlowLayout(alignment: alignment, spacing: 10, limitsItemWidth: true), width: 100, [
       AnyView(box(30)), AnyView(Wrapping(ideal: 250)), AnyView(box(100)),
     ])
     #expect(result.items[1] == CGRect(x: 0, y: 30, width: 100, height: 60))
@@ -133,7 +133,17 @@ struct FlowLayoutTests {
     #expect(result.size == CGSize(width: 100, height: 120))
   }
 
-  @Test("первый элемент шире контейнера стоит без отступа сверху — и тот, что не сжимается")
+  @Test("без limitsItemWidth элемент шире контейнера сохраняет свою ширину")
+  func wideKeeps () throws {
+    let result = try lay(FlowLayout(spacing: 10), width: 100, [AnyView(box(30)), AnyView(Wrapping(ideal: 250)), AnyView(box(30))])
+    #expect(result.items == [
+      CGRect(x: 0, y: 0, width: 30, height: 20),
+      CGRect(x: 0, y: 30, width: 250, height: 20),
+      CGRect(x: 0, y: 60, width: 30, height: 20),
+    ])
+  }
+
+  @Test("первый элемент шире контейнера стоит без отступа сверху")
   func wideFirst () throws {
     let result = try lay(FlowLayout(spacing: 10), width: 100, [box(150), box(30)])
     #expect(result.items == [
@@ -143,10 +153,10 @@ struct FlowLayoutTests {
     #expect(result.size == CGSize(width: 100, height: 50))
   }
 
-  @Test("гибкий элемент, которому места хватает, на всю ширину не растягивается")
-  func flexible () throws {
+  @Test("гибкий элемент, которому места хватает, на всю ширину не растягивается", arguments: [false, true])
+  func flexible (limitsItemWidth: Bool) throws {
     let field = Color.black.frame(minWidth: 10, idealWidth: 40, maxWidth: .infinity, minHeight: 20, maxHeight: 20)
-    let result = try lay(FlowLayout(spacing: 10), width: 100, [field, field])
+    let result = try lay(FlowLayout(spacing: 10, limitsItemWidth: limitsItemWidth), width: 100, [field, field])
     #expect(result.items.map(\.width) == [40, 40])
     #expect(result.items.map(\.minX) == [0, 50])
   }

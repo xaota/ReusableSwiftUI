@@ -12,10 +12,14 @@ public struct FlowLayout: Layout {
   /// По горизонтали — где стоят ряды в ширине контейнера, по вертикали — где элемент в высоте своего ряда
   public var alignment: Alignment
   public var spacing: CGFloat
+  /// Элемент шире контейнера сжимается до его ширины: текст переносится внутри себя. Без этого он сохраняет свою ширину
+  /// и выходит за край
+  public var limitsItemWidth: Bool
 
-  public init(alignment: Alignment = .topLeading, spacing: CGFloat = 8) {
+  public init(alignment: Alignment = .topLeading, spacing: CGFloat = 8, limitsItemWidth: Bool = false) {
     self.alignment = alignment
     self.spacing = spacing
+    self.limitsItemWidth = limitsItemWidth
   }
 
   /// Ширина — вся предложенная, высота — по рядам
@@ -77,8 +81,7 @@ public struct FlowLayout: Layout {
       var itemProposal = ProposedViewSize.unspecified
       var size = subview.dimensions(in: itemProposal)
 
-      // Шире контейнера — пусть переносит текст внутри себя, а не вылезает за край
-      if let limit = proposal.width, size.width > limit {
+      if limitsItemWidth, let limit = proposal.width, size.width > limit {
         itemProposal.width = limit
         size = subview.dimensions(in: itemProposal)
       }
@@ -172,7 +175,7 @@ private struct PreviewTag: Identifiable {
 #endif
 
 #Preview("По центру") {
-  FlowLayout(alignment: .center, spacing: 10) {
+  FlowLayout(alignment: .center, spacing: 10, limitsItemWidth: true) {
     ForEach(["Η γυναίκα", "πίνει", "νερό", "στην καφετέρια.", "Длинный текст шире экрана переносится внутри себя, а ряд остаётся по центру"], id: \.self) { text in
       Text(text)
         .font(text == "πίνει" ? .largeTitle : .title2)
