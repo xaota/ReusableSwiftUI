@@ -7,57 +7,96 @@
 
 import SwiftUI
 
+/// Элементы слева направо; не поместившийся переходит на новый ряд
 public struct FlowLayout: Layout {
-  public var spacing: CGFloat = 8
+  /// По горизонтали — где стоят ряды в ширине контейнера, по вертикали — где элемент в высоте своего ряда
+  public var alignment: Alignment
+  public var spacing: CGFloat
 
-  public init(spacing: CGFloat = 8) {
+  public init(alignment: Alignment = .topLeading, spacing: CGFloat = 8) {
+    self.alignment = alignment
     self.spacing = spacing
   }
 
-    // Определяем размер контейнера на основе размеров всех вложенных вью
+  /// Ширина — вся предложенная, высота — по рядам
   public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let width = proposal.replacingUnspecifiedDimensions().width
-    var currentX: CGFloat = 0
-    var currentY: CGFloat = 0
-    var rowHeight: CGFloat = 0
-
-    for view in subviews {
-      let size = view.sizeThatFits(.unspecified)
-
-        // Перенос на новую строку
-      if currentX + size.width > width {
-        currentY += rowHeight + spacing
-        currentX = 0
-        rowHeight = 0
-      }
-
-      rowHeight = max(rowHeight, size.height)
-      currentX += size.width + spacing
-    }
-
-    return CGSize(width: width, height: currentY + rowHeight)
+    let rows = rows(proposal, subviews)
+    return CGSize(
+      width: proposal.replacingUnspecifiedDimensions().width,
+      height: rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(rows.count - 1, 0))
+    )
   }
 
-    // Размещаем каждое вью в сетке
   public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    var currentX: CGFloat = bounds.minX
-    var currentY: CGFloat = bounds.minY
-    var rowHeight: CGFloat = 0
+    var y = bounds.minY
 
-    for view in subviews {
-      let size = view.sizeThatFits(.unspecified)
+    for row in rows(proposal, subviews) {
+      let x = bounds.minX + (bounds.width - (row.nextX - spacing)) * rowShift
 
-      if currentX + size.width > bounds.maxX {
-        currentY += rowHeight + spacing
-        currentX = bounds.minX
-        rowHeight = 0
+      for item in row.items {
+        item.subview.place(at: CGPoint(x: x + item.x, y: y + row.above - item.guide), proposal: item.proposal)
       }
 
-      view.place(at: CGPoint(x: currentX, y: currentY), proposal: .unspecified)
-
-      rowHeight = max(rowHeight, size.height)
-      currentX += size.width + spacing
+      y += row.height + spacing
     }
+  }
+
+  /// Какая доля свободного места ряда — слева от него
+  private var rowShift: CGFloat {
+    switch alignment.horizontal {
+    case .center: 0.5
+    case .trailing: 1
+    default: 0
+    }
+  }
+
+  private struct Item {
+    let subview: LayoutSubview
+    let proposal: ProposedViewSize
+    /// Место от начала ряда
+    let x: CGFloat
+    /// Линия выравнивания от верха элемента
+    let guide: CGFloat
+  }
+
+  /// Высота ряда складывается из места над линией выравнивания и под ней
+  private struct Row {
+    var items: [Item] = []
+    var nextX: CGFloat = 0
+    var above = -CGFloat.infinity
+    var below = -CGFloat.infinity
+
+    var height: CGFloat { above + below }
+  }
+
+  private func rows(_ proposal: ProposedViewSize, _ subviews: Subviews) -> [Row] {
+    let width = proposal.replacingUnspecifiedDimensions().width
+    var rows: [Row] = []
+
+    for subview in subviews {
+      var itemProposal = ProposedViewSize.unspecified
+      var size = subview.dimensions(in: itemProposal)
+
+      // Шире контейнера — пусть переносит текст внутри себя, а не вылезает за край
+      if let limit = proposal.width, size.width > limit {
+        itemProposal.width = limit
+        size = subview.dimensions(in: itemProposal)
+      }
+
+      // Перенос на новый ряд. Первый элемент начинает ряд, даже если он шире контейнера
+      if rows.last.map({ $0.nextX + size.width > width }) ?? true {
+        rows.append(Row())
+      }
+
+      let guide = size[alignment.vertical]
+      let last = rows.count - 1
+      rows[last].items.append(Item(subview: subview, proposal: itemProposal, x: rows[last].nextX, guide: guide))
+      rows[last].nextX += size.width + spacing
+      rows[last].above = max(rows[last].above, guide)
+      rows[last].below = max(rows[last].below, size.height - guide)
+    }
+
+    return rows
   }
 }
 
@@ -131,3 +170,16 @@ private struct PreviewTag: Identifiable {
   }
 }
 #endif
+
+#Preview("По центру") {
+  FlowLayout(alignment: .center, spacing: 10) {
+    ForEach(["Η γυναίκα", "πίνει", "νερό", "στην καφετέρια.", "Длинный текст шире экрана переносится внутри себя, а ряд остаётся по центру"], id: \.self) { text in
+      Text(text)
+        .font(text == "πίνει" ? .largeTitle : .title2)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color.blue.opacity(0.1), in: .rect(cornerRadius: 14))
+    }
+  }
+  .padding()
+}
