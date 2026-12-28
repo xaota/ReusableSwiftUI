@@ -7,18 +7,34 @@ extension View {
   /// Капсула с названием под Dynamic Island или чёлкой. На устройстве её закрывает вырез,
   /// видна она только на скриншотах и записи экрана. Ставится на корень окна.
   /// На macOS, iPad, iPhone без выреза и в ландшафте ничего не рисует
-  public func notch (_ title: String = "", offset: CGFloat = .zero) -> some View {
-    modifier(NotchLogoView(title, offset: offset))
+  ///
+  /// `borderColor` — цвет обводки внутри капсулы, `symbol` — SF Symbol перед названием
+  public func notch (
+    _ title: String = "",
+    offset: CGFloat = .zero,
+    borderColor: Color? = nil,
+    symbol: String? = nil
+  ) -> some View {
+    modifier(NotchLogoView(title, offset: offset, borderColor: borderColor, symbol: symbol))
   }
 }
 
 struct NotchLogoView: ViewModifier {
   private var title: String
   private var offset: CGFloat = .zero
+  private var borderColor: Color?
+  private var symbol: String?
 
-  public init (_ title: String = "", offset: CGFloat = .zero) {
+  /// Толщина обводки
+  private static let borderWidth: CGFloat = 2
+  /// Размеры шрифта со значком: от обычного (`body`) до его половины
+  private static let fontSizes = Array(stride(from: 17, through: 8.5, by: -0.5))
+
+  public init (_ title: String = "", offset: CGFloat = .zero, borderColor: Color? = nil, symbol: String? = nil) {
     self.title = title
     self.offset = offset
+    self.borderColor = borderColor
+    self.symbol = symbol
   }
 
   public func body (content: Content) -> some View {
@@ -33,12 +49,18 @@ struct NotchLogoView: ViewModifier {
               Capsule()
                 .fill(Color.accentColor)
                 .overlay(
-                  Text(title)
+                  label
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .padding(.horizontal, rect.height / 4)
                 )
+                .overlay {
+                  // Внутрь капсулы: наружу обводка вылезла бы из-под выреза на устройстве
+                  if let borderColor {
+                    Capsule().strokeBorder(borderColor, lineWidth: Self.borderWidth)
+                  }
+                }
                 .frame(width: rect.width, height: rect.height)
                 .position(x: rect.midX - frame.minX, y: rect.midY - frame.minY + offset)
             }
@@ -55,6 +77,24 @@ struct NotchLogoView: ViewModifier {
     #else
     content
     #endif
+  }
+
+  /// Название, а перед ним значок. `minimumScaleFactor` сжал бы только буквы, поэтому со значком размер шрифта
+  /// один на двоих — самый крупный, с которым оба помещаются; меньше половины обычного не бывает и здесь
+  @ViewBuilder private var label: some View {
+    if let symbol {
+      ViewThatFits(in: .horizontal) {
+        ForEach(Self.fontSizes, id: \.self) { size in
+          HStack(spacing: size / 5) {
+            Image(systemName: symbol)
+            Text(title)
+          }
+          .font(.system(size: size))
+        }
+      }
+    } else {
+      Text(title)
+    }
   }
 }
 
@@ -113,8 +153,26 @@ private extension UIScreen {
 }
 #endif
 
-#Preview {
+#Preview("Название") {
   Text("Hello, world!")
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .notch("reusable", offset: 100)
+}
+
+#Preview("Обводка") {
+  Text("Hello, world!")
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .notch("reusable", offset: 100, borderColor: .green)
+}
+
+#Preview("Значок") {
+  Text("Hello, world!")
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .notch("reusable", offset: 100, symbol: "paperplane.fill")
+}
+
+#Preview("Обводка и значок") {
+  Text("Hello, world!")
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .notch("reusable", offset: 100, borderColor: .green, symbol: "paperplane.fill")
 }
